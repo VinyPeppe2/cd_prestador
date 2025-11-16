@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corretor XML - Sistema Completo v2</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1600px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .tabs { display: flex; background: #f8f9ff; border-bottom: 2px solid #e0e0e0; }
+        .tab { padding: 15px 30px; cursor: pointer; border: none; background: transparent; font-size: 14px; font-weight: 600; color: #666; transition: all 0.3s; position: relative; }
+        .tab.active { color: #667eea; }
+        .tab.active::after { content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 2px; background: #667eea; }
+        .tab:hover { background: #f0f2ff; }
+        .tab-content { display: none; padding: 30px; }
+        .tab-content.active { display: block; }
+        .upload-area { border: 3px dashed #667eea; border-radius: 8px; padding: 40px; text-align: center; background: #f8f9ff; margin-bottom: 30px; transition: all 0.3s; cursor: pointer; }
+        .upload-area:hover { border-color: #764ba2; background: #f0f2ff; }
+        .upload-area.loaded { border-color: #4caf50; background: #e8f5e9; }
+        .upload-btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 30px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; transition: transform 0.2s; margin: 5px; }
+        .upload-btn:hover { transform: translateY(-2px); }
+        .file-input { display: none; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; text-align: center; }
+        .stat-card h3 { font-size: 32px; margin-bottom: 5px; }
+        .stat-card p { font-size: 13px; opacity: 0.9; }
+        .stat-card.warning { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .stat-card.success { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .stat-card.info { background: linear-gradient(135deg, #ffa726 0%, #fb8c00 100%); }
+        .stat-card.alert { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%); }
+        .action-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-success { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; }
+        .btn-danger { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; }
+        .btn-info { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .filter-section { display: flex; gap: 10px; margin-left: auto; align-items: center; }
+        .filter-btn { padding: 8px 16px; border: 2px solid #667eea; background: white; color: #667eea; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s; }
+        .filter-btn.active { background: #667eea; color: white; }
+        .filter-btn:hover { background: #f0f2ff; }
+        .filter-btn.active:hover { background: #5568d3; }
+        .table-container { overflow-x: auto; margin-bottom: 20px; max-height: 600px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { background: #667eea; color: white; padding: 12px 10px; text-align: left; font-weight: 600; font-size: 11px; position: sticky; top: 0; z-index: 10; }
+        td { padding: 10px; border-bottom: 1px solid #e0e0e0; }
+        tr:hover { background: #f8f9ff; }
+        .status-badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 600; }
+        .status-badge.missing { background: #ffe0e0; color: #d32f2f; }
+        .status-badge.ok { background: #e0f7e0; color: #2e7d32; }
+        .status-badge.fixed { background: #e0f0ff; color: #1976d2; }
+        .status-badge.divergent { background: #fff3e0; color: #f57c00; }
+        .status-badge.unknown { background: #fce4ec; color: #c2185b; }
+        .btn-table { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; transition: all 0.2s; margin: 2px; }
+        .btn-edit { background: #667eea; color: white; }
+        .btn-edit:hover { background: #5568d3; }
+        .btn-delete { background: #f5576c; color: white; }
+        .btn-delete:hover { background: #e04556; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 30px; border-radius: 12px; max-width: 700px; width: 90%; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        .modal-content h2 { color: #667eea; margin-bottom: 20px; }
+        .alert-box { padding: 15px; margin-bottom: 20px; border-radius: 6px; border-left: 4px solid; }
+        .alert-warning { background: #fff3cd; border-color: #ffc107; color: #856404; }
+        .alert-danger { background: #f8d7da; border-color: #dc3545; color: #721c24; }
+        .alert-info { background: #d1ecf1; border-color: #17a2b8; color: #0c5460; }
+        .modal-info { background: #f8f9ff; padding: 15px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; }
+        .modal-info p { margin-bottom: 8px; }
+        .modal-info strong { color: #667eea; }
+        .suggestion-box { background: #e8f5e9; border-left: 4px solid #4caf50; padding: 15px; margin-bottom: 20px; border-radius: 4px; }
+        .suggestion-box strong { color: #2e7d32; display: block; margin-bottom: 8px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px; color: #333; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 2px solid #e0e0e0; border-radius: 6px; font-size: 14px; transition: border-color 0.3s; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #667eea; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .modal-buttons { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+        .btn-modal { flex: 1; padding: 12px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-confirm { background: #667eea; color: white; }
+        .btn-confirm:hover { background: #5568d3; }
+        .btn-cancel { background: #f0f0f0; color: #333; }
+        .btn-cancel:hover { background: #e0e0e0; }
+        .hidden { display: none; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+        .code-preview { background: #f8f9ff; padding: 12px; border-radius: 6px; border: 2px solid #667eea; margin-bottom: 15px; font-size: 18px; font-weight: 700; color: #667eea; text-align: center; }
+        .search-box { padding: 10px; border: 2px solid #e0e0e0; border-radius: 6px; font-size: 14px; width: 300px; }
+        .search-box:focus { outline: none; border-color: #667eea; }
+        .guide-cell-border { border: 1px dashed #667eea; border-radius: 4px; padding: 5px; background: #f8f9ff; vertical-align: middle; font-weight: 600; color: #333; }
+        .guide-checklist-item { margin-bottom: 5px; padding: 5px; border-bottom: 1px dashed #eee; transition: background-color 0.2s; display: flex; align-items: center; }
+        .guide-checklist-item:last-child { border-bottom: none; }
+        .guide-checklist-item:hover { background-color: #f0f2ff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏥 Corretor XML - Sistema Completo</h1>
+            <p>Busca por guia | Correção automática | Base de dados local (IndexedDB)</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('xml')">📄 Processar XML</button>
+            <button class="tab" onclick="switchTab('database')">📊 Gerenciar Prestadores</button>
+        </div>
+
+        <div id="xmlTab" class="tab-content active">
+            <div class="upload-area" id="xmlUploadArea">
+                <h3>📂 Upload do XML</h3>
+                <p style="margin: 10px 0;">Arraste o arquivo XML aqui</p>
+                <button class="upload-btn" onclick="document.getElementById('xmlInput').click()">Selecionar XML</button>
+                <input type="file" id="xmlInput" class="file-input" accept=".xml" />
+                <div id="xmlFileInfo" style="margin-top: 10px; font-size: 12px; color: #666;"></div>
+            </div>
+
+            <div id="statsSection" class="hidden">
+                <div class="stats">
+                    <div class="stat-card"><h3 id="totalClinics">0</h3><p>Total de Clínicas</p></div>
+                    <div class="stat-card warning"><h3 id="missingTags">0</h3><p>Faltando cd_Prest</p></div>
+                    <div class="stat-card info"><h3 id="divergentTags">0</h3><p>Divergentes</p></div>
+                    <div class="stat-card alert"><h3 id="unknownDoctors">0</h3><p>Médicos Desconhecidos</p></div>
+                    <div class="stat-card success"><h3 id="fixedTags">0</h3><p>Totalmente Corrigidas</p></div>
+                </div>
+
+                <div class="action-bar">
+                    <button class="btn btn-info" id="autoFixBtn" disabled onclick="autoCorrect()">⚡ Correção Automática</button>
+                    <button class="btn btn-success" id="downloadBtn" disabled onclick="downloadXML()">💾 Baixar XML Corrigido</button>
+                    <button class="btn btn-danger" id="pdfBtn" disabled onclick="generatePDF()">📄 Gerar Relatório PDF</button>
+                    
+                    <div style="display: flex; gap: 10px; align-items: center; margin-left: 10px;">
+                        <input type="text" id="guiaSearchInput" class="search-box" placeholder="🔍 Nº da Guia (ex: 8498592)" style="width: 200px;">
+                        <button class="btn btn-primary" onclick="filterByGuia()" style="padding: 8px 20px; font-size: 13px;">🔎 Buscar</button>
+                        <button class="btn btn-primary" onclick="clearGuiaFilter()" style="padding: 8px 15px; font-size: 13px; background: #e0e0e0; color: #333;">✖ Limpar</button>
+                    </div>
+                    
+                    <div class="filter-section">
+                        <span style="font-size: 12px; color: #666;">Filtrar:</span>
+                        <button class="filter-btn active" onclick="filterTable('all')">Todos</button>
+                        <button class="filter-btn" onclick="filterTable('errors')">Apenas Erros</button>
+                        <button class="filter-btn" onclick="filterTable('unknown')">Desconhecidos</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tableSection" class="hidden">
+                <h3 style="margin-bottom: 15px; color: #667eea;">📋 Clínicas Encontradas</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Clínica</th>
+                                <th>CNPJ/CPF</th>
+                                <th>CNES</th>
+                                <th>Médico Executante</th>
+                                <th>Cód. Médico</th>
+                                <th>Cód. Clínica</th>
+                                <th>Guias (Corrigidas/Total)</th>
+                                <th>Números das Guias (Dbl Click)</th>
+                                <th>Status</th>
+                                <th>Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clinicsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="emptyState" class="empty-state">
+                <svg width="80" height="80" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"/>
+                </svg>
+                <h3>Nenhum arquivo carregado</h3>
+                <p>Faça upload do XML para processar</p>
+            </div>
+        </div>
+
+        <div id="databaseTab" class="tab-content">
+            <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;">
+                <button class="btn btn-primary" onclick="openAddModal()">➕ Adicionar Prestador</button>
+                <button class="btn btn-success" onclick="document.getElementById('importInput').click()">📥 Importar Excel/CSV</button>
+                <button class="btn btn-danger" onclick="exportDatabase()">📤 Exportar Excel</button>
+                <input type="file" id="importInput" class="file-input" accept=".csv,.xlsx,.xls" />
+                <input type="text" class="search-box" id="searchInput" placeholder="🔍 Buscar por nome, código ou clínica..." onkeyup="filterDatabase()">
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Código Médico</th>
+                            <th>Nome do Médico</th>
+                            <th>Especialidade</th>
+                            <th>Código Clínica</th>
+                            <th>Nome da Clínica</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="databaseTable"></tbody>
+                </table>
+            </div>
+
+            <div id="emptyDatabase" class="empty-state hidden">
+                <h3>Nenhum prestador cadastrado</h3>
+                <p>Adicione prestadores manualmente ou importe uma planilha</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modais continuam como no código original -->
+    <div class="modal" id="modalFix">
+        <div class="modal-content">
+            <h2 id="modalTitle">Corrigir Código da Clínica</h2>
+            <div id="unknownAlert" class="alert-box alert-danger hidden"><strong>⚠️ Médico Não Cadastrado</strong><p>Este médico não está na base de dados.</p></div>
+            <div class="alert-box alert-warning"><strong>ℹ️ Informação:</strong><p>Você está editando o código da <strong>CLÍNICA (PJ)</strong>. O código do <strong>MÉDICO (PF)</strong> não será alterado.</p></div>
+            <div class="modal-info">
+                <p><strong>🏥 Clínica:</strong> <span id="modalClinicName"></span></p>
+                <p><strong>📋 CNPJ/CPF:</strong> <span id="modalClinicCNPJ"></span></p>
+                <p><strong>🏢 CNES:</strong> <span id="modalClinicCNES"></span></p>
+                <p><strong>👨‍⚕️ Médico:</strong> <span id="modalDoctorName"></span></p>
+                <p><strong>🔢 Cód. Médico:</strong> <span id="modalDoctorCode"></span></p>
+                <p><strong>📊 Guias (Corrigidas/Total):</strong> <span id="modalGuides"></span></p>
+                <p id="modalOriginalCode" style="display: none;"><strong>🔄 Código Anterior:</strong> <span id="modalPreviousCode" style="color: #f5576c;"></span></p>
+            </div>
+            <div id="suggestionBox" class="suggestion-box hidden"><strong>💡 Sugestão Automática:</strong><p id="suggestionText"></p></div>
+            <div class="code-preview" id="codePreview">Código: -</div>
+            <div class="form-group"><label>🔧 Digite o Código da Clínica:</label><input type="text" id="clinicCodeInput" placeholder="Ex: 904302" oninput="updateCodePreview(this.value)"></div>
+            <div class="form-group" id="guideSelectionGroup">
+                <label>Selecione as Guias para Corrigir (Atenção: Guias já corrigidas estão em verde):</label>
+                <div id="guidesChecklist" style="max-height: 150px; overflow-y: auto; padding: 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff;"></div>
+                <div style="margin-top: 5px; display: flex; gap: 10px; font-size: 11px;">
+                    <button class="btn" style="background: #e0f0ff; color: #1976d2; padding: 5px 10px;" onclick="checkAllGuides(true)">Marcar Pendentes</button>
+                    <button class="btn" style="background: #ffe0e0; color: #d32f2f; padding: 5px 10px;" onclick="checkAllGuides(false)">Desmarcar Todos</button>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-modal btn-cancel" onclick="closeModal('modalFix')">Cancelar</button>
+                <button class="btn-modal btn-confirm" onclick="confirmFix()">✓ Confirmar Correção</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modalDatabase">
+        <div class="modal-content">
+            <h2 id="dbModalTitle">Adicionar Prestador</h2>
+            <div class="form-row">
+                <div class="form-group"><label>Código do Médico (COD_PES):</label><input type="text" id="dbCodPes"></div>
+                <div class="form-group"><label>Código da Clínica (COD_C):</label><input type="text" id="dbCodClinica"></div>
+            </div>
+            <div class="form-group"><label>Nome do Médico:</label><input type="text" id="dbNome"></div>
+            <div class="form-group"><label>Especialidade:</label><input type="text" id="dbEspecialidade"></div>
+            <div class="form-group"><label>Nome da Clínica:</label><input type="text" id="dbClinica"></div>
+            <div class="modal-buttons">
+                <button class="btn-modal btn-cancel" onclick="closeModal('modalDatabase')">Cancelar</button>
+                <button class="btn-modal btn-confirm" onclick="saveToDatabase()">✓ Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modalUnknown">
+        <div class="modal-content">
+            <h2>⚠️ Médicos Não Cadastrados Encontrados</h2>
+            <div class="alert-box alert-info"><p>Os seguintes médicos não estão na base de dados.</p></div>
+            <div id="unknownList" style="max-height: 400px; overflow-y: auto;"></div>
+            <div class="modal-buttons"><button class="btn-modal btn-cancel" onclick="closeModal('modalUnknown')">Fechar</button></div>
+        </div>
+    </div>
+
+    <div class="modal" id="modalDownloadOptions">
+        <div class="modal-content" style="max-width: 450px;">
+            <h2>Opções de Download do XML</h2>
+            <div class="alert-box alert-info"><strong>Selecione o formato de saída do XML:</strong><p>O formato "Sem Indentação" é **legível** (uma tag por linha) e recomendado por algumas operadoras. O "Com Indentação" é ideal para conferência.</p></div>
+            <div class="modal-buttons">
+                <button class="btn-modal btn-primary" onclick="performDownload(true)">Baixar com Indentação (Legível)</button>
+                <button class="btn-modal btn-confirm" style="background: linear-gradient(135deg, #f57c00 0%, #ff9800 100%);" onclick="performDownload(false)">Baixar SEM Indentação (Legível)</button>
+            </div>
+            <button class="btn-modal btn-cancel" style="margin-top: 10px; width: 100%;" onclick="closeModal('modalDownloadOptions')">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        // VARIÁVEIS GLOBAIS
+        const DB_NAME = 'UnimedXMLCorrectorDB'; const DB_VERSION = 1; const STORE_NAME = 'prestadores';
+        let db, xmlDoc = null, clinicsData = [], referenceDatabase = [], currentClinicIndex = -1, currentFilter = 'all', xmlFileName = '', editingIndex = -1;
+
+        // INDEXEDDB
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject('Seu navegador não suporta IndexedDB.');
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = (e) => reject('Erro ao abrir o IndexedDB.');
+                request.onupgradeneeded = (e) => {
+                    db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const objectStore = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                        objectStore.createIndex('codPes', 'codPes', { unique: false });
+                    }
+                };
+                request.onsuccess = (e) => { db = e.target.result; resolve(db); };
+            });
+        }
+
+        function dbTransaction(mode, callback) {
+            if (!db) return alert('Banco de dados não inicializado.');
+            const transaction = db.transaction([STORE_NAME], mode);
+            return callback(transaction.objectStore(STORE_NAME), transaction);
+        }
+
+        function getAllPrestadores() {
+            return new Promise((resolve, reject) => {
+                dbTransaction('readonly', (store) => {
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject('Erro ao buscar dados.');
+                });
+            });
+        }
+
+        function addPrestador(prestador) {
+            return new Promise((resolve, reject) => {
+                dbTransaction('readwrite', (store, tx) => {
+                    const request = store.add(prestador);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = (e) => reject('Erro ao adicionar prestador.');
+                    tx.oncomplete = loadDatabase;
+                });
+            });
+        }
+
+        function updatePrestador(prestador) {
+            return new Promise((resolve, reject) => {
+                dbTransaction('readwrite', (store, tx) => {
+                    const request = store.put(prestador);
+                    request.onsuccess = () => resolve();
+                    request.onerror = (e) => reject('Erro ao atualizar prestador.');
+                    tx.oncomplete = loadDatabase;
+                });
+            });
+        }
+
+        function deletePrestador(id) {
+            return new Promise((resolve, reject) => {
+                dbTransaction('readwrite', (store, tx) => {
+                    const request = store.delete(id);
+                    request.onsuccess = () => resolve();
+                    request.onerror = () => reject('Erro ao excluir prestador.');
+                    tx.oncomplete = loadDatabase;
+                });
+            });
+        }
+
+        async function loadDatabase() {
+            try {
+                if (!db) await openDB(); 
+                referenceDatabase = await getAllPrestadores();
+                renderDatabase();
+                if (xmlDoc) processXML();
+            } catch (error) {
+                alert('Falha ao carregar a base de dados local: ' + error);
+            }
+        }
+
+        // INTERFACE
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            if (tab === 'xml') {
+                document.querySelectorAll('.tab')[0].classList.add('active');
+                document.getElementById('xmlTab').classList.add('active');
+            } else {
+                document.querySelectorAll('.tab')[1].classList.add('active');
+                document.getElementById('databaseTab').classList.add('active');
+                renderDatabase();
+            }
+        }
+
+        // XML UPLOAD
+        const xmlInput = document.getElementById('xmlInput');
+        const xmlUploadArea = document.getElementById('xmlUploadArea');
+
+        xmlUploadArea.addEventListener('dragover', (e) => { e.preventDefault(); xmlUploadArea.style.borderColor = '#764ba2'; });
+        xmlUploadArea.addEventListener('dragleave', () => { xmlUploadArea.style.borderColor = '#667eea'; });
+        xmlUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            xmlUploadArea.style.borderColor = '#667eea';
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.xml')) loadXMLFile(file);
+        });
+        xmlInput.addEventListener('change', (e) => { const file = e.target.files[0]; if (file) loadXMLFile(file); });
+
+        function loadXMLFile(file) {
+            xmlFileName = file.name;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parser = new DOMParser();
+                    xmlDoc = parser.parseFromString(e.target.result, 'text/xml');
+                    if (xmlDoc.querySelector('parsererror')) { alert('Erro ao ler o arquivo XML.'); return; }
+                    xmlUploadArea.classList.add('loaded');
+                    document.getElementById('xmlFileInfo').innerHTML = `<span style="color: #4caf50; font-weight: 600;">✓ ${file.name} carregado com sucesso</span>`;
+                    processXML();
+                } catch (error) { alert('Erro ao processar: ' + error.message); }
+            };
+            reader.readAsText(file);
+        }
+
+        function processXML() {
+            clinicsData = [];
+            const consultaExecutantes = xmlDoc.querySelectorAll('ptu\\:guiaConsulta > ptu\\:contratadoExecutante, guiaConsulta > contratadoExecutante');
+            const sadtExecutantes = xmlDoc.querySelectorAll('ptu\\:guiaSADT > ptu\\:dadosExecutante, guiaSADT > dadosExecutante');
+            const allExecutantes = [...consultaExecutantes, ...sadtExecutantes];
+            const clinicsMap = new Map();
+            const unknownDoctors = new Set();
+
+            allExecutantes.forEach((exec) => {
+                const nome = exec.querySelector('ptu\\:nome, nome')?.textContent || 'Sem nome';
+                const cnpjElement = exec.querySelector('ptu\\:CPF_CNPJ ptu\\:cd_cnpj, CPF_CNPJ cd_cnpj');
+                const cpfElement = exec.querySelector('ptu\\:CPF_CNPJ ptu\\:cd_cpf, CPF_CNPJ cd_cpf');
+                const cnpjCpf = cnpjElement?.textContent || cpfElement?.textContent || 'N/A';
+                const cnes = exec.querySelector('ptu\\:CNES, CNES')?.textContent || 'N/A';
+                const unimedPrest = exec.querySelector('ptu\\:UnimedPrestador, UnimedPrestador');
+                const cdPrest = unimedPrest?.querySelector('ptu\\:cd_Prest, cd_Prest');
+                const hasCdPrest = cdPrest && cdPrest.textContent.trim() !== '';
+                const currentCode = hasCdPrest ? cdPrest.textContent.trim() : '';
+                const guia = exec.closest('ptu\\:guiaConsulta, guiaConsulta, ptu\\:guiaSADT, guiaSADT');
+                const nrGuias = guia?.querySelector('ptu\\:nr_Guias, nr_Guias');
+                const numeroGuia = nrGuias?.querySelector('ptu\\:nr_GuiaTissPrestador, nr_GuiaTissPrestador')?.textContent || 'N/A';
+                const profExecutante = guia?.querySelector('ptu\\:profissionalExecutante, profissionalExecutante');
+                const doctorName = profExecutante?.querySelector('ptu\\:nome, nome')?.textContent || 'N/A';
+                const doctorCode = profExecutante?.querySelector('ptu\\:UnimedPrestador ptu\\:cd_Prest, UnimedPrestador cd_Prest')?.textContent || 'N/A';
+
+                let suggestedCode = null, isDivergent = false, isUnknown = false;
+                if (doctorCode !== 'N/A') {
+                    const match = referenceDatabase.find(r => r.codPes === doctorCode);
+                    if (match && match.codClinica) {
+                        suggestedCode = match.codClinica;
+                        if (hasCdPrest && currentCode !== suggestedCode) isDivergent = true;
+                    } else {
+                        isUnknown = true;
+                        unknownDoctors.add(JSON.stringify({code: doctorCode, name: doctorName}));
+                    }
+                }
+
+                const key = `${cnpjCpf}_${cnes}_${doctorCode}`;
+                if (!clinicsMap.has(key)) {
+                    clinicsMap.set(key, {
+                        nome, cnpjCpf, cnes, doctorName, doctorCode, guideDetails: [],
+                        cdPrest: currentCode, originalCode: currentCode, suggestedCode, isDivergent, isUnknown,
+                        fixedCount: 0, isFullyFixed: false, isPartiallyFixed: false
+                    });
+                }
+                
+                const isGuiaFixed = hasCdPrest && (currentCode === suggestedCode || isUnknown || !suggestedCode);
+                clinicsMap.get(key).guideDetails.push({
+                    xmlElement: exec, numero: numeroGuia, isFixed: isGuiaFixed, 
+                    newCode: currentCode, originalCode: currentCode
+                });
+                
+                if (isGuiaFixed) clinicsMap.get(key).fixedCount++;
+                const clinicEntry = clinicsMap.get(key);
+                clinicEntry.isFullyFixed = clinicEntry.fixedCount === clinicEntry.guideDetails.length;
+                clinicEntry.isPartiallyFixed = clinicEntry.fixedCount > 0 && clinicEntry.fixedCount < clinicEntry.guideDetails.length;
+            });
+
+            clinicsData = Array.from(clinicsMap.values());
+            if (unknownDoctors.size > 0) showUnknownDoctorsAlert(Array.from(unknownDoctors).map(s => JSON.parse(s)));
+            currentFilter = 'all';
+            filterTable('all');
+            updateStats();
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('statsSection').classList.remove('hidden');
+            document.getElementById('tableSection').classList.remove('hidden');
+        }
+
+        function showUnknownDoctorsAlert(doctors) {
+            const list = document.getElementById('unknownList');
+            list.innerHTML = '';
+            doctors.forEach(doc => {
+                const item = document.createElement('div');
+                item.style.cssText = 'background: #f8f9ff; padding: 12px; margin-bottom: 10px; border-radius: 6px; border-left: 4px solid #f5576c;';
+                item.innerHTML = `<strong style="color: #667eea;">Código: ${doc.code}</strong><br><span style="font-size: 13px;">Nome: ${doc.name}</span>`;
+                list.appendChild(item);
+            });
+            document.getElementById('modalUnknown').classList.add('active');
+        }
+
+        // TABELA
+        function filterTable(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            const targetButton = document.querySelector(`.filter-btn[onclick*="'${filter}'"]`);
+            if (targetButton) targetButton.classList.add('active');
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('clinicsTable');
+            tbody.innerHTML = '';
+            let filtered = clinicsData;
+            if (currentFilter === 'errors') filtered = clinicsData.filter(c => !c.isFullyFixed);
+            else if (currentFilter === 'unknown') filtered = clinicsData.filter(c => c.isUnknown && !c.isFullyFixed);
+
+            filtered.forEach((clinic) => {
+                const realIndex = clinicsData.indexOf(clinic);
+                const tr = document.createElement('tr');
+                let status = '', btnText = 'Editar', btnClass = 'btn-edit';
+                
+                if (clinic.isFullyFixed) { status = '<span class="status-badge fixed">✓ Totalmente Corrigida</span>'; btnText = 'Ver/Editar'; }
+                else if (clinic.isPartiallyFixed) { status = '<span class="status-badge divergent">◐ Parcialmente Corrigida</span>'; btnText = 'Completar Correção'; }
+                else if (clinic.isUnknown) { status = '<span class="status-badge unknown">⚠️ Médico Desconhecido</span>'; btnText = 'Resolver'; }
+                else if (clinic.isDivergent) { status = '<span class="status-badge divergent">⚠️ Divergente</span>'; btnText = 'Corrigir'; }
+                else { status = '<span class="status-badge missing">✗ Falta</span>'; btnText = 'Adicionar'; }
+
+                const guiasStatus = `${clinic.fixedCount} / ${clinic.guideDetails.length}`;
+                const appliedCodes = new Set(clinic.guideDetails.filter(g => g.isFixed).map(g => g.newCode));
+                let displayCode = clinic.cdPrest || '-';
+                if (appliedCodes.size > 1) displayCode = '<span style="color: #f57c00;">Misto</span>';
+                else if (appliedCodes.size === 1) displayCode = appliedCodes.values().next().value;
+                else displayCode = clinic.suggestedCode || '-';
+                
+                const guiasNumeros = clinic.guideDetails.map(g => g.numero);
+                let guiasDisplay = guiasNumeros.slice(0, 3).join(', ');
+                if (guiasNumeros.length > 3) guiasDisplay += `, <span style="color: #999;">+${guiasNumeros.length - 3}</span>`;
+                
+                tr.innerHTML = `
+                    <td style="font-size: 11px;">${clinic.nome}</td>
+                    <td>${clinic.cnpjCpf}</td>
+                    <td>${clinic.cnes}</td>
+                    <td style="font-size: 11px;">${clinic.doctorName}</td>
+                    <td>${clinic.doctorCode}</td>
+                    <td><strong style="color: #667eea;">${displayCode}</strong></td>
+                    <td><strong>${guiasStatus}</strong></td>
+                    <td class="guide-cell-border" ondblclick="openFixModal(${realIndex})" style="font-size: 10px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-decoration: underline;" title="${guiasNumeros.join(', ')}">${guiasDisplay}</td>
+                    <td>${status}</td>
+                    <td><button class="btn-table ${btnClass}" onclick="openFixModal(${realIndex})">${btnText}</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+            updateButtons();
+        }
+
+        function updateStats() {
+            const total = clinicsData.length;
+            const notFullyFixed = clinicsData.filter(c => !c.isFullyFixed);
+            const missingClinics = notFullyFixed.filter(c => !c.guideDetails.some(g => g.isFixed)).length;
+            const divergentClinics = notFullyFixed.filter(c => c.isDivergent).length;
+            const unknownClinics = notFullyFixed.filter(c => c.isUnknown).length;
+            const fullyFixedClinics = clinicsData.filter(c => c.isFullyFixed).length;
+
+            document.getElementById('totalClinics').textContent = total;
+            document.getElementById('missingTags').textContent = missingClinics;
+            document.getElementById('divergentTags').textContent = divergentClinics;
+            document.getElementById('unknownDoctors').textContent = unknownClinics;
+            document.getElementById('fixedTags').textContent = fullyFixedClinics; 
+        }
+
+        function updateButtons() {
+            const hasFixed = clinicsData.some(c => c.fixedCount > 0);
+            document.getElementById('downloadBtn').disabled = !hasFixed;
+            document.getElementById('pdfBtn').disabled = !hasFixed;
+            const canAutoFix = clinicsData.some(c => c.suggestedCode && !c.isFullyFixed && !c.isUnknown);
+            document.getElementById('autoFixBtn').disabled = !canAutoFix;
+        }
+
+        // BUSCA POR GUIA
+        function filterByGuia() {
+            const searchValue = document.getElementById('guiaSearchInput').value.trim();
+            if (!searchValue) { alert('⚠️ Digite o número da guia primeiro!'); document.getElementById('guiaSearchInput').focus(); return; }
+
+            const tbody = document.getElementById('clinicsTable');
+            const rows = tbody.querySelectorAll('tr');
+            let foundCount = 0, foundRows = [];
+            
+            rows.forEach(row => {
+                const guiasCell = row.querySelector('[title]'); 
+                const guiasText = guiasCell ? guiasCell.getAttribute('title') : '';
+                if (guiasText.includes(searchValue)) {
+                    row.style.display = '';
+                    row.style.background = '#fffacd';
+                    row.style.transition = 'all 0.3s ease';
+                    foundCount++;
+                    foundRows.push(row);
+                } else row.style.display = 'none';
+            });
+
+            if (foundCount === 0) { alert(`❌ Nenhuma guia encontrada com o número: ${searchValue}`); clearGuiaFilter(); }
+            else {
+                if (foundRows.length > 0) foundRows[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const resultMsg = document.createElement('div');
+                resultMsg.id = 'searchResultMsg';
+                resultMsg.style.cssText = 'background: #4caf50; color: white; padding: 10px 20px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-weight: 600;';
+                resultMsg.innerHTML = `✓ ${foundCount} linha(s) encontrada(s) com a guia: <strong>${searchValue}</strong>`;
+                const oldMsg = document.getElementById('searchResultMsg');
+                if (oldMsg) oldMsg.remove();
+                const tableSection = document.getElementById('tableSection');
+                tableSection.insertBefore(resultMsg, tableSection.firstChild);
+            }
+        }
+
+        function clearGuiaFilter() {
+            document.getElementById('guiaSearchInput').value = '';
+            const tbody = document.getElementById('clinicsTable');
+            const rows = tbody.querySelectorAll('tr');
+            rows.forEach(row => { row.style.display = ''; row.style.background = ''; });
+            const resultMsg = document.getElementById('searchResultMsg');
+            if (resultMsg) resultMsg.remove();
+            renderTable();
+        }
+
+        // MODAL CORREÇÃO
+        function openFixModal(index) {
+            currentClinicIndex = index;
+            const clinic = clinicsData[index];
+            document.getElementById('modalTitle').textContent = clinic.fixedCount > 0 ? '✏️ Editar Código' : '➕ Adicionar Código';
+            document.getElementById('modalClinicName').textContent = clinic.nome;
+            document.getElementById('modalClinicCNPJ').textContent = clinic.cnpjCpf;
+            document.getElementById('modalClinicCNES').textContent = clinic.cnes;
+            document.getElementById('modalDoctorName').textContent = clinic.doctorName;
+            document.getElementById('modalDoctorCode').textContent = clinic.doctorCode;
+            document.getElementById('modalGuides').textContent = `${clinic.fixedCount} / ${clinic.guideDetails.length}`;
+            
+            const guidesChecklist = document.getElementById('guidesChecklist');
+            guidesChecklist.innerHTML = '';
+            clinic.guideDetails.forEach((guide, i) => {
+                const div = document.createElement('div');
+                div.classList.add('guide-checklist-item'); 
+                div.style.backgroundColor = guide.isFixed ? '#e0f7e0' : 'transparent';
+                const checked = !guide.isFixed ? 'checked' : '';
+                const disabled = guide.isFixed ? 'disabled' : '';
+                const codeDisplay = guide.isFixed ? ` (Cód: ${guide.newCode})` : '';
+                div.innerHTML = `
+                    <input type="checkbox" id="guia_${i}" name="guia_select" value="${i}" ${checked} ${disabled} style="margin-right: 10px; width: 16px; height: 16px;">
+                    <label for="guia_${i}" style="font-weight: normal; font-size: 13px;">${guide.numero} ${codeDisplay}</label>
+                    ${guide.isFixed ? '<span class="status-badge fixed" style="margin-left: auto;">Corrigida</span>' : ''}
+                `;
+                guidesChecklist.appendChild(div);
+            });
+
+            const modalOriginalCode = document.getElementById('modalOriginalCode');
+            if (clinic.originalCode && clinic.originalCode !== '') {
+                document.getElementById('modalPreviousCode').textContent = clinic.originalCode;
+                modalOriginalCode.style.display = 'block';
+            } else modalOriginalCode.style.display = 'none';
+
+            if (clinic.isUnknown) document.getElementById('unknownAlert').classList.remove('hidden');
+            else document.getElementById('unknownAlert').classList.add('hidden');
+
+            const suggestionBox = document.getElementById('suggestionBox');
+            if (clinic.suggestedCode) {
+                const match = referenceDatabase.find(r => r.codPes === clinic.doctorCode);
+                document.getElementById('suggestionText').innerHTML = `Código: <strong style="font-size: 16px; color: #2e7d32;">${clinic.suggestedCode}</strong><br>Clínica: ${match.clinica}`;
+                suggestionBox.classList.remove('hidden');
+            } else suggestionBox.classList.add('hidden');
+
+            const code = clinic.suggestedCode || clinic.cdPrest || '';
+            document.getElementById('clinicCodeInput').value = code;
+            updateCodePreview(code);
+            document.getElementById('modalFix').classList.add('active');
+            document.getElementById('clinicCodeInput').focus();
+        }
+        
+        function checkAllGuides(checked) {
+            document.querySelectorAll('#guidesChecklist input[name="guia_select"]:not(:disabled)').forEach(checkbox => checkbox.checked = checked);
+        }
+
+        function updateCodePreview(code) {
+            document.getElementById('codePreview').textContent = code ? `Código: ${code}` : 'Código: -';
+        }
+
+        function confirmFix() {
+            const code = document.getElementById('clinicCodeInput').value.trim();
+            if (!code) { alert('Por favor, informe o código da clínica.'); return; }
+
+            const clinic = clinicsData[currentClinicIndex];
+            const selectedIndices = [];
+            document.querySelectorAll('#guidesChecklist input[name="guia_select"]:checked:not(:disabled)').forEach(checkbox => {
+                selectedIndices.push(parseInt(checkbox.value));
+            });
+
+            if (selectedIndices.length === 0) { alert('Nenhuma guia selecionada para correção.'); return; }
+            
+            let modifiedGuidesCount = 0;
+            selectedIndices.forEach(index => {
+                const guide = clinic.guideDetails[index];
+                const exec = guide.xmlElement;
+                const nsURI = exec.namespaceURI || exec.lookupNamespaceURI('ptu') || '';
+                const prefix = exec.prefix || 'ptu';
+                let unimedPrest = exec.querySelector('ptu\\:UnimedPrestador, UnimedPrestador');
+                
+                if (!unimedPrest) {
+                    unimedPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:UnimedPrestador`) : xmlDoc.createElement('UnimedPrestador');
+                    const cdUniPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Uni_Prest`) : xmlDoc.createElement('cd_Uni_Prest');
+                    cdUniPrest.textContent = '262';
+                    const cdPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Prest`) : xmlDoc.createElement('cd_Prest');
+                    cdPrest.textContent = code;
+                    unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                    unimedPrest.appendChild(cdUniPrest);
+                    unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                    unimedPrest.appendChild(cdPrest);
+                    unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t'));
+                    const nome = exec.querySelector('ptu\\:nome, nome');
+                    if (nome) {
+                        exec.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t'), nome);
+                        exec.insertBefore(unimedPrest, nome.previousSibling);
+                    } else {
+                        if (exec.firstChild) {
+                            exec.insertBefore(unimedPrest, exec.firstChild);
+                            exec.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t'), unimedPrest.nextSibling);
+                        } else exec.appendChild(unimedPrest);
+                    }
+                } else {
+                    let cdUniPrest = unimedPrest.querySelector('ptu\\:cd_Uni_Prest, cd_Uni_Prest');
+                    if (!cdUniPrest) {
+                        cdUniPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Uni_Prest`) : xmlDoc.createElement('cd_Uni_Prest');
+                        cdUniPrest.textContent = '262';
+                        if (unimedPrest.firstChild) {
+                            unimedPrest.insertBefore(cdUniPrest, unimedPrest.firstChild);
+                            unimedPrest.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t\t'), cdUniPrest.nextSibling);
+                        } else {
+                            unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                            unimedPrest.appendChild(cdUniPrest);
+                        }
+                    }
+                    let cdPrest = unimedPrest.querySelector('ptu\\:cd_Prest, cd_Prest');
+                    if (!cdPrest) {
+                        cdPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Prest`) : xmlDoc.createElement('cd_Prest');
+                        if (cdUniPrest.nextSibling) {
+                            unimedPrest.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t\t'), cdUniPrest.nextSibling);
+                            unimedPrest.insertBefore(cdPrest, cdUniPrest.nextSibling.nextSibling);
+                        } else {
+                            unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                            unimedPrest.appendChild(cdPrest);
+                        }
+                    }
+                    cdPrest.textContent = code;
+                }
+                guide.isFixed = true;
+                guide.newCode = code;
+                modifiedGuidesCount++;
+            });
+
+            if (modifiedGuidesCount > 0) {
+                clinic.fixedCount = clinic.guideDetails.filter(g => g.isFixed).length;
+                clinic.isFullyFixed = clinic.fixedCount === clinic.guideDetails.length;
+                clinic.isPartiallyFixed = clinic.fixedCount > 0 && clinic.fixedCount < clinic.guideDetails.length;
+                clinic.cdPrest = code; 
+                if (clinic.isFullyFixed) { clinic.isDivergent = false; clinic.isUnknown = false; }
+                closeModal('modalFix');
+                renderTable();
+                updateStats();
+            }
+        }
+
+        // CORREÇÃO AUTOMÁTICA
+        function autoCorrect() {
+            let correctedCount = 0, totalGuidesCorrected = 0;
+            clinicsData.forEach(clinic => {
+                if (clinic.suggestedCode && !clinic.isFullyFixed && !clinic.isUnknown) {
+                    let guidesCorrectedForClinic = 0;
+                    const suggestedCode = clinic.suggestedCode;
+                    clinic.guideDetails.forEach(guide => {
+                        if (!guide.isFixed) {
+                            const exec = guide.xmlElement;
+                            const nsURI = exec.namespaceURI || exec.lookupNamespaceURI('ptu') || '';
+                            const prefix = exec.prefix || 'ptu';
+                            let unimedPrest = exec.querySelector('ptu\\:UnimedPrestador, UnimedPrestador');
+                            
+                            if (!unimedPrest) {
+                                unimedPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:UnimedPrestador`) : xmlDoc.createElement('UnimedPrestador');
+                                const cdUniPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Uni_Prest`) : xmlDoc.createElement('cd_Uni_Prest');
+                                cdUniPrest.textContent = '262';
+                                const cdPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Prest`) : xmlDoc.createElement('cd_Prest');
+                                cdPrest.textContent = suggestedCode;
+                                unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                                unimedPrest.appendChild(cdUniPrest);
+                                unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                                unimedPrest.appendChild(cdPrest);
+                                unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t'));
+                                const nome = exec.querySelector('ptu\\:nome, nome');
+                                if (nome) {
+                                    exec.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t'), nome);
+                                    exec.insertBefore(unimedPrest, nome.previousSibling);
+                                } else {
+                                    if (exec.firstChild) {
+                                        exec.insertBefore(unimedPrest, exec.firstChild);
+                                        exec.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t'), unimedPrest.nextSibling);
+                                    } else exec.appendChild(unimedPrest);
+                                }
+                            } else {
+                                let cdUniPrest = unimedPrest.querySelector('ptu\\:cd_Uni_Prest, cd_Uni_Prest');
+                                if (!cdUniPrest) {
+                                    cdUniPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Uni_Prest`) : xmlDoc.createElement('cd_Uni_Prest');
+                                    cdUniPrest.textContent = '262';
+                                    if (unimedPrest.firstChild) {
+                                        unimedPrest.insertBefore(cdUniPrest, unimedPrest.firstChild);
+                                        unimedPrest.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t\t'), cdUniPrest.nextSibling);
+                                    } else {
+                                        unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                                        unimedPrest.appendChild(cdUniPrest);
+                                    }
+                                }
+                                let cdPrest = unimedPrest.querySelector('ptu\\:cd_Prest, cd_Prest');
+                                if (!cdPrest) {
+                                    cdPrest = nsURI ? xmlDoc.createElementNS(nsURI, `${prefix}:cd_Prest`) : xmlDoc.createElement('cd_Prest');
+                                    if (cdUniPrest.nextSibling) {
+                                        unimedPrest.insertBefore(xmlDoc.createTextNode('\n\t\t\t\t\t\t'), cdUniPrest.nextSibling);
+                                        unimedPrest.insertBefore(cdPrest, cdUniPrest.nextSibling.nextSibling);
+                                    } else {
+                                        unimedPrest.appendChild(xmlDoc.createTextNode('\n\t\t\t\t\t\t'));
+                                        unimedPrest.appendChild(cdPrest);
+                                    }
+                                }
+                                cdPrest.textContent = suggestedCode;
+                            }
+                            guide.isFixed = true;
+                            guide.newCode = suggestedCode;
+                            guidesCorrectedForClinic++;
+                            totalGuidesCorrected++;
+                        }
+                    });
+
+                    if (guidesCorrectedForClinic > 0) {
+                        clinic.fixedCount = clinic.guideDetails.filter(g => g.isFixed).length;
+                        clinic.isFullyFixed = clinic.fixedCount === clinic.guideDetails.length;
+                        clinic.isPartiallyFixed = clinic.fixedCount > 0 && clinic.fixedCount < clinic.guideDetails.length;
+                        clinic.cdPrest = suggestedCode; 
+                        if (clinic.isFullyFixed) { clinic.isDivergent = false; clinic.isUnknown = false; }
+                        correctedCount++;
+                    }
+                }
+            });
+            alert(`✓ Correção automática concluída!\n${correctedCount} clínica(s) tiveram ${totalGuidesCorrected} guias corrigidas.`);
+            renderTable();
+            updateStats();
+        }
+
+        // DOWNLOAD XML
+        function formatXML(xml) {
+            const PADDING = '\t';
+            const reg = /(>)(<)(\/*)/g;
+            let formatted = '', pad = 0;
+            xml = xml.replace(reg, '$1\n$2$3');
+            xml.split('\n').forEach((node) => {
+                let indent = 0;
+                if (node.match(/.+<\/\w[^>]*>$/)) indent = 0;
+                else if (node.match(/^<\/\w/) && pad > 0) pad -= 1;
+                else if (node.match(/^<\w[^>]*[^\/]>.*$/)) indent = 1;
+                else indent = 0;
+                formatted += PADDING.repeat(pad) + node + '\n';
+                pad += indent;
+            });
+            return formatted.trim();
+        }
+
+        function downloadXML() {
+            if (!clinicsData.some(c => c.fixedCount > 0)) {
+                alert('Nenhuma guia foi corrigida. Não é possível baixar o XML.');
+                return;
+            }
+            document.getElementById('modalDownloadOptions').classList.add('active');
+        }
+
+        function performDownload(withIndentation) {
+            closeModal('modalDownloadOptions');
+            const originalGuias = xmlDoc.querySelectorAll('ptu\\:guiaConsulta, guiaConsulta, ptu\\:guiaSADT, guiaSADT').length;
+            const serializer = new XMLSerializer();
+            let xmlString = serializer.serializeToString(xmlDoc);
+            const finalDoc = new DOMParser().parseFromString(xmlString, 'text/xml');
+            const finalGuias = finalDoc.querySelectorAll('ptu\\:guiaConsulta, guiaConsulta, ptu\\:guiaSADT, guiaSADT').length;
+            
+            if (originalGuias !== finalGuias) {
+                if (!confirm(`⚠️ AVISO: Número de guias diferente!\n\nOriginal: ${originalGuias} guias\nFinal: ${finalGuias} guias\n\nDeseja continuar mesmo assim?`)) return;
+            }
+            
+            if (withIndentation) {
+                xmlString = formatXML(xmlString);
+            } else {
+                xmlString = xmlString.replace(/>\s*</g, '>\n<'); 
+                xmlString = xmlString.split('\n').map(line => line.trim()).join('\n');
+                const declarationRegex = /(\s*<\?xml[^?]*\?>)\s*/i; 
+                const match = xmlString.match(declarationRegex);
+                if (match && match[1]) {
+                    const declarationText = match[1].trim();
+                    let body = xmlString.replace(declarationRegex, '').trim();
+                    xmlString = declarationText + '\n' + body;
+                } else xmlString = xmlString.trim();
+            }
+            
+            const blob = new Blob([xmlString], { type: 'application/xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = xmlFileName.replace('.xml', withIndentation ? '_corrigido_identado.xml' : '_corrigido_sem_ident.xml');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            console.log(`✓ XML exportado com sucesso!\nGuias originais: ${originalGuias}\nGuias finais: ${finalGuias}`);
+        }
+
+        // GERAÇÃO DE PDF CORRIGIDA
+        function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l', 'mm', 'a4'); 
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+
+            // Cabeçalho
+            doc.setFillColor(102, 126, 234);
+            doc.rect(0, 0, pageWidth, 40, 'F'); 
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(18);
+            doc.text('Relatório de Correções - XML', pageWidth / 2, 15, { align: 'center' });
+            doc.setFontSize(10);
+            doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, pageWidth / 2, 25, { align: 'center' });
+            doc.text(`Arquivo: ${xmlFileName}`, pageWidth / 2, 32, { align: 'center' });
+
+            doc.setTextColor(0, 0, 0);
+            let yPos = 50;
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text('Resumo:', 14, yPos);
+            
+            yPos += 8;
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(10);
+            
+            const total = clinicsData.length;
+            const fullyFixed = clinicsData.filter(c => c.isFullyFixed).length;
+            const partiallyFixed = clinicsData.filter(c => c.isPartiallyFixed).length;
+            const unknown = clinicsData.filter(c => c.isUnknown).length;
+            
+            doc.text(`Total: ${total} | Totalmente Corrigidas: ${fullyFixed} | Parcialmente: ${partiallyFixed} | Médicos desconhecidos: ${unknown}`, 14, yPos);
+            yPos += 15;
+            
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text('Detalhe das Correções e Pendências:', 14, yPos);
+            yPos += 10;
+
+            // Itera sobre cada clínica com pendências ou correções
+            clinicsData.forEach((c) => {
+                const modifiedGuides = c.guideDetails.filter(g => g.isFixed && (g.originalCode === '' || g.originalCode !== g.newCode)).map(g => g.numero);
+                const pendingGuides = c.guideDetails.filter(g => !g.isFixed).map(g => g.numero);
+
+                // Pula clínicas sem alterações
+                if (pendingGuides.length === 0 && modifiedGuides.length === 0) return; 
+
+                // Verifica espaço na página
+                if (yPos > pageHeight - 60) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+
+                let status;
+                if (c.isFullyFixed) status = 'TOTALMENTE CORRIGIDA';
+                else if (c.isPartiallyFixed) status = 'PARCIALMENTE CORRIGIDA';
+                else if (c.isUnknown) status = 'MÉDICO DESCONHECIDO';
+                else if (c.isDivergent) status = 'DIVERGENTE';
+                else status = 'PENDENTE';
+
+                // Cabeçalho da clínica
+                doc.setFillColor(240, 242, 255);
+                doc.rect(14, yPos - 5, pageWidth - 28, 8, 'F');
+                doc.setFontSize(10);
+                doc.setFont(undefined, 'bold');
+                doc.setTextColor(102, 126, 234);
+                doc.text(`Clínica: ${c.nome} / Médico: ${c.doctorName}`, 16, yPos);
+                yPos += 10;
+
+                // Detalhes
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Cód. Médico: ${c.doctorCode} | Cód. Aplicado: ${c.cdPrest || '-'} | Status: ${status}`, 16, yPos);
+                yPos += 5;
+                doc.text(`Guias Corrigidas: ${c.fixedCount} | Pendentes: ${c.guideDetails.length - c.fixedCount} | Total: ${c.guideDetails.length}`, 16, yPos);
+                yPos += 7;
+
+                // Guias corrigidas com quebra de linha
+                if (modifiedGuides.length > 0) {
+                    doc.setFillColor(232, 245, 233);
+                    const correctedText = `✓ Corrigidas/Alteradas: ${modifiedGuides.join(', ')}`;
+                    const correctedLines = doc.splitTextToSize(correctedText, pageWidth - 32);
+                    const correctedHeight = correctedLines.length * 5 + 2;
+                    
+                    doc.rect(14, yPos - 3, pageWidth - 28, correctedHeight, 'F');
+                    doc.setTextColor(46, 125, 50);
+                    doc.setFont(undefined, 'bold');
+                    doc.text(correctedLines, 16, yPos);
+                    yPos += correctedHeight + 2;
+                }
+
+                // Guias pendentes com quebra de linha
+                if (pendingGuides.length > 0) {
+                    doc.setFillColor(255, 243, 224);
+                    const pendingText = `✗ Pendentes: ${pendingGuides.join(', ')}`;
+                    const pendingLines = doc.splitTextToSize(pendingText, pageWidth - 32);
+                    const pendingHeight = pendingLines.length * 5 + 2;
+                    
+                    doc.rect(14, yPos - 3, pageWidth - 28, pendingHeight, 'F');
+                    doc.setTextColor(245, 124, 0);
+                    doc.setFont(undefined, 'bold');
+                    doc.text(pendingLines, 16, yPos);
+                    yPos += pendingHeight + 2;
+                }
+
+                // Espaço entre registros
+                yPos += 5;
+                doc.setDrawColor(224, 224, 224);
+                doc.line(14, yPos, pageWidth - 14, yPos);
+                yPos += 8;
+            });
+
+            // Rodapé em todas as páginas
+            const finalPageCount = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= finalPageCount; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.setTextColor(128);
+                doc.text(`Página ${i} de ${finalPageCount}`, pageWidth / 2, pageHeight - 10, { align: 'center' }); 
+                doc.text('Relatório detalhado por guia. As guias corrigidas já possuem o cd_Prestador inserido no XML.', pageWidth / 2, pageHeight - 5, { align: 'center' });
+            }
+
+            doc.save(`relatorio_${new Date().getTime()}.pdf`);
+        }
+
+        // GERENCIAMENTO DE PRESTADORES
+        function renderDatabase() {
+            const tbody = document.getElementById('databaseTable');
+            tbody.innerHTML = '';
+            if (referenceDatabase.length === 0) {
+                document.getElementById('emptyDatabase').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('emptyDatabase').classList.add('hidden');
+            referenceDatabase.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${item.codPes}</strong></td>
+                    <td>${item.nome}</td>
+                    <td>${item.especialidade || '-'}</td>
+                    <td><strong style="color: #667eea;">${item.codClinica}</strong></td>
+                    <td>${item.clinica}</td>
+                    <td>
+                        <button class="btn-table btn-edit" onclick="editDatabase(${index})">✏️</button>
+                        <button class="btn-table btn-delete" onclick="deleteDatabase(${index})">🗑️</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterDatabase() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const rows = document.querySelectorAll('#databaseTable tr');
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(search) ? '' : 'none';
+            });
+        }
+
+        function openAddModal() {
+            editingIndex = -1;
+            document.getElementById('dbModalTitle').textContent = 'Adicionar Prestador';
+            document.getElementById('dbCodPes').value = '';
+            document.getElementById('dbNome').value = '';
+            document.getElementById('dbEspecialidade').value = '';
+            document.getElementById('dbCodClinica').value = '';
+            document.getElementById('dbClinica').value = '';
+            document.getElementById('modalDatabase').classList.add('active');
+        }
+
+        function editDatabase(index) {
+            editingIndex = index;
+            const item = referenceDatabase[index];
+            document.getElementById('dbModalTitle').textContent = 'Editar Prestador';
+            document.getElementById('dbCodPes').value = item.codPes;
+            document.getElementById('dbNome').value = item.nome;
+            document.getElementById('dbEspecialidade').value = item.especialidade || '';
+            document.getElementById('dbCodClinica').value = item.codClinica;
+            document.getElementById('dbClinica').value = item.clinica;
+            document.getElementById('modalDatabase').classList.add('active');
+        }
+
+        async function deleteDatabase(index) {
+            if (confirm('Tem certeza que deseja excluir este prestador?')) {
+                try {
+                    await deletePrestador(referenceDatabase[index].id);
+                    alert('Prestador excluído com sucesso!');
+                } catch (error) {
+                    alert('Erro ao excluir: ' + error);
+                }
+            }
+        }
+
+        async function saveToDatabase() {
+            const item = {
+                codPes: document.getElementById('dbCodPes').value.trim(),
+                nome: document.getElementById('dbNome').value.trim(),
+                especialidade: document.getElementById('dbEspecialidade').value.trim(),
+                codClinica: document.getElementById('dbCodClinica').value.trim(),
+                clinica: document.getElementById('dbClinica').value.trim()
+            };
+
+            if (!item.codPes || !item.nome || !item.codClinica || !item.clinica) {
+                alert('Preencha todos os campos obrigatórios!');
+                return;
+            }
+
+            try {
+                if (editingIndex >= 0) {
+                    await updatePrestador({ ...item, id: referenceDatabase[editingIndex].id });
+                    alert('Prestador atualizado com sucesso!');
+                } else {
+                    await addPrestador(item);
+                    alert('Prestador adicionado com sucesso!');
+                }
+                closeModal('modalDatabase');
+            } catch (error) {
+                alert('Erro ao salvar: ' + error);
+            }
+        }
+
+        // IMPORTAR/EXPORTAR
+        document.getElementById('importInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const workbook = XLSX.read(e.target.result, { type: 'binary' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const data = XLSX.utils.sheet_to_json(firstSheet);
+                    const imported = data.map(row => ({
+                        codPes: String(row.COD_PES || row['COD PES'] || '').trim(),
+                        nome: String(row.NOME || '').trim(),
+                        especialidade: String(row.ESPECIALIDADE || '').trim(),
+                        codClinica: String(row.COD_C || row['COD C'] || '').trim(),
+                        clinica: String(row.CLINICA || '').trim()
+                    })).filter(item => item.codPes && item.codClinica);
+
+                    await dbTransaction('readwrite', (store, tx) => {
+                        imported.forEach(item => store.add(item));
+                        tx.oncomplete = loadDatabase;
+                    });
+                    alert(`✓ ${imported.length} prestadores importados com sucesso!`);
+                } catch (error) {
+                    alert('Erro ao importar: ' + error.message);
+                }
+            };
+            reader.readAsBinaryString(file);
+        });
+
+        function exportDatabase() {
+            if (referenceDatabase.length === 0) {
+                alert('Nenhum dado para exportar!');
+                return;
+            }
+            const ws = XLSX.utils.json_to_sheet(referenceDatabase.map(item => ({
+                'COD_PES': item.codPes,
+                'NOME': item.nome,
+                'ESPECIALIDADE': item.especialidade,
+                'COD_C': item.codClinica,
+                'CLINICA': item.clinica
+            })));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Prestadores');
+            XLSX.writeFile(wb, `prestadores_${new Date().getTime()}.xlsx`);
+        }
+
+        // AUXILIARES
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.remove('active');
+            });
+        });
+
+        document.getElementById('clinicCodeInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') confirmFix();
+        });
+
+        window.addEventListener('load', function() {
+            const guiaInput = document.getElementById('guiaSearchInput');
+            if (guiaInput) {
+                guiaInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        filterByGuia();
+                    }
+                });
+            }
+        });
+
+        // INICIALIZAÇÃO
+        loadDatabase();
+        console.log('✓ Corretor XML - Sistema carregado com sucesso!');
+    </script>
+</body>
+</html>
